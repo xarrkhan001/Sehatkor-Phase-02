@@ -26,12 +26,28 @@ const DiseaseDetailPage = () => {
 
   const Icon = disease.icon;
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "MedicalCondition",
+    "name": disease.name,
+    "description": disease.description,
+    "possibleTreatment": disease.prevention ? disease.prevention.map(p => ({
+      "@type": "MedicalTherapy",
+      "name": p
+    })) : [],
+    "signOrSymptom": disease.symptoms.map(s => ({
+      "@type": "MedicalSignOrSymptom",
+      "name": s
+    }))
+  };
+
   return (
     <div className="container mx-auto px-4 py-12">
       <SEO
         title={`${disease.name} Symptoms, Causes and Treatment in Pakistan`}
         description={`Learn everything about ${disease.name} in Pakistan. Symptoms: ${disease.symptoms.slice(0, 3).join(', ')}. Causes: ${disease.causes.slice(0, 2).join(', ')}. Find best doctors for ${disease.name} on Sehatkor.`}
         keywords={`${disease.name}, ${disease.name} symptoms Pakistan, ${disease.name} causes, treatment for ${disease.name}, best doctors for ${disease.name}, sehatkor diseases`}
+        jsonLd={jsonLd}
       />
       <div className="mb-8 flex items-center gap-4">
         <div className="w-16 h-16 rounded-full bg-accent flex items-center justify-center">

@@ -597,12 +597,17 @@ const ProviderProfilePage = () => {
     "@context": "https://schema.org",
     "@type": seoRole === "Doctor" ? "Physician" : seoRole === "Hospital" || seoRole === "Clinic" ? "Hospital" : "MedicalOrganization",
     "name": seoName,
-    "image": avatarSrc,
-    "telephone": providerUser?.phone,
+    "image": avatarSrc || "https://sehatkor.pk/logo.png",
+    "telephone": providerUser?.phone || "+923141521115",
     "address": {
       "@type": "PostalAddress",
       "addressLocality": seoCity,
-      "addressRegion": seoCity === "Karachi" ? "Sindh" : seoCity === "Lahore" ? "Punjab" : seoCity === "Islamabad" ? "Islamabad Capital Territory" : "Pakistan",
+      "addressRegion": seoCity === "Karachi" ? "Sindh" :
+                       seoCity === "Lahore" ? "Punjab" :
+                       seoCity === "Islamabad" ? "Islamabad Capital Territory" :
+                       ["Peshawar", "Mardan", "Swat", "Chitral", "Noshera", "Swabi"].includes(seoCity) ? "Khyber Pakhtunkhwa" :
+                       seoCity === "Azad Kashmir" ? "Azad Jammu and Kashmir" :
+                       "Pakistan",
       "addressCountry": "PK"
     },
     "priceRange": avgPrice > 0 ? `PKR ${Math.round(avgPrice * 0.8)} - PKR ${Math.round(avgPrice * 1.2)}` : "PKR 500 - PKR 5000",
@@ -644,7 +649,7 @@ const ProviderProfilePage = () => {
         keywords={generateKeywords()}
         canonical={`https://sehatkor.pk/provider/${providerId}`}
         jsonLd={jsonLd}
-        image={avatarSrc}
+        image={avatarSrc || "https://sehatkor.pk/logo.png"}
         type="profile"
       />
       {/* Profile Hero Header */}

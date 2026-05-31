@@ -3,6 +3,7 @@ import DoctorService from '../models/DoctorService.js';
 import Medicine from '../models/Medicine.js';
 import LaboratoryTest from '../models/LaboratoryTest.js';
 import ClinicService from '../models/ClinicService.js';
+import User from '../models/User.js';
 
 const router = express.Router();
 
@@ -16,12 +17,16 @@ router.get('/sitemap.xml', async (req, res) => {
     const baseUrl = 'https://sehatkor.pk';
     const currentDate = new Date().toISOString().split('T')[0];
 
-    // Fetch all services from all provider types
-    const [doctorServices, medicines, labTests, clinicServices] = await Promise.all([
+    // Fetch all services and provider profiles from all provider types
+    const [doctorServices, medicines, labTests, clinicServices, providers] = await Promise.all([
       DoctorService.find({}).select('_id updatedAt').lean(),
       Medicine.find({}).select('_id updatedAt').lean(),
       LaboratoryTest.find({}).select('_id updatedAt').lean(),
-      ClinicService.find({}).select('_id updatedAt').lean()
+      ClinicService.find({}).select('_id updatedAt').lean(),
+      User.find({
+        role: { $in: ['doctor', 'clinic/hospital', 'laboratory', 'pharmacy'] },
+        $or: [{ isVerified: true }, { allowedToOperate: true }]
+      }).select('_id role updatedAt').lean()
     ]);
 
     // Collect all service URLs
@@ -155,8 +160,27 @@ router.get('/sitemap.xml', async (req, res) => {
       priority: '0.6'
     }));
 
+    // Map provider profiles to sitemap URLs
+    const providerUrls = [];
+    providers.forEach(p => {
+      if (p._id) {
+        let priority = '0.8';
+        if (p.role === 'clinic/hospital') priority = '0.85';
+        else if (p.role === 'laboratory' || p.role === 'pharmacy') priority = '0.75';
+
+        providerUrls.push({
+          loc: `${baseUrl}/provider/${p._id}`,
+          lastmod: p.updatedAt
+            ? new Date(p.updatedAt).toISOString().split('T')[0]
+            : currentDate,
+          changefreq: 'weekly',
+          priority
+        });
+      }
+    });
+
     // Combine all URLs
-    const allUrls = [...staticPages, ...cityPages, ...diseasePages, ...blogPages, ...serviceUrls];
+    const allUrls = [...staticPages, ...cityPages, ...diseasePages, ...blogPages, ...providerUrls, ...serviceUrls];
 
     // Generate XML
     let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
@@ -185,7 +209,7 @@ router.get('/sitemap.xml', async (req, res) => {
     res.header('Content-Type', 'application/xml');
     res.send(xml);
 
-    console.log(`✅ Sitemap generated with ${allUrls.length} URLs (${serviceUrls.length} services + ${staticPages.length} static pages)`);
+    console.log(`✅ Sitemap generated with ${allUrls.length} URLs (${serviceUrls.length} services + ${providerUrls.length} providers + ${staticPages.length} static pages)`);
   } catch (error) {
     console.error('❌ Error generating sitemap:', error);
     res.status(500).send('Error generating sitemap');
@@ -199,11 +223,15 @@ router.get('/sitemap.xml', async (req, res) => {
  */
 router.get('/sitemap/stats', async (req, res) => {
   try {
-    const [doctorCount, medicineCount, labTestCount, clinicCount] = await Promise.all([
+    const [doctorCount, medicineCount, labTestCount, clinicCount, providerCount] = await Promise.all([
       DoctorService.countDocuments({}),
       Medicine.countDocuments({}),
       LaboratoryTest.countDocuments({}),
-      ClinicService.countDocuments({})
+      ClinicService.countDocuments({}),
+      User.countDocuments({
+        role: { $in: ['doctor', 'clinic/hospital', 'laboratory', 'pharmacy'] },
+        $or: [{ isVerified: true }, { allowedToOperate: true }]
+      })
     ]);
 
     const totalServices = doctorCount + medicineCount + labTestCount + clinicCount;
@@ -221,13 +249,17 @@ router.get('/sitemap/stats', async (req, res) => {
         clinicServices: clinicCount,
         total: totalServices
       },
+      providers: {
+        total: providerCount
+      },
       sitemapUrls: {
         staticPages: staticCount,
         cityPages: cityCount,
         diseasePages: diseaseCount,
         blogPages: blogCount,
+        providerPages: providerCount,
         servicePages: totalServices,
-        total: totalExtra + totalServices
+        total: totalExtra + providerCount + totalServices
       }
     });
   } catch (error) {
